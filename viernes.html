@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#040b20">
+<title>Gran Sorteo Navideño</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Lora:ital,wght@0,400;0,600;1,400&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/navidad.css">
+</head>
+<body>
+
+<main class="contenido">
+  <h1 class="encabezado-polo">El Gran Sorteo del Polo Norte</h1>
+  <p class="sub-polo">Team Almuerzo · Viernes 27 de noviembre de 2026</p>
+  <div class="cuenta" id="cuenta" hidden></div>
+
+  <div style="max-width:460px;margin:22px auto 0">
+    <form class="tarjeta" id="form" autocomplete="off">
+      <h2>¿A quién te tocó? 🎄</h2>
+      <p style="margin:0;text-align:center;line-height:1.5">Escribí el código de tu carta y la palabra mágica que Rolando va a anunciar el viernes.</p>
+      <label class="campo"><span>🔑 Tu código secreto</span>
+        <input id="inCodigo" placeholder="EJ: TRINEO-1234-RENO" autocapitalize="characters" spellcheck="false" required>
+      </label>
+      <label class="campo"><span>✨ La palabra mágica</span>
+        <input id="inPalabra" placeholder="La anuncia Rolando el viernes" autocapitalize="characters" spellcheck="false" required>
+      </label>
+      <p class="ayuda">No importan las mayúsculas, los guiones ni los espacios.</p>
+      <p class="error" id="err" role="alert"></p>
+      <div style="text-align:center"><button class="btn" id="btnAbrir" type="submit">¡Abrir mi regalo! 🎁</button></div>
+    </form>
+
+    <section class="tarjeta" id="resultado" hidden>
+      <div class="regalo" id="regalo">
+        <div class="regalo-caja"></div>
+        <div class="regalo-tapa"><div class="regalo-mono"></div></div>
+      </div>
+      <div class="revelado" id="revelado">
+        <p class="hola" id="hola"></p>
+        <p class="te-toca">Este año te toca regalarle a…</p>
+        <p class="elegida" id="elegida"></p>
+        <div id="lista"></div>
+        <p class="secreto">🤫 Esto es <strong>ultra secreto</strong>. Si lo contás, los duendes te sacan también de la lista del 2027.</p>
+      </div>
+    </section>
+  </div>
+</main>
+<p class="pie">Hecho en el taller del Polo Norte para el Team Almuerzo 🎅</p>
+
+<canvas id="confeti"></canvas>
+
+<script src="js/datos.js"></script>
+<script src="js/cripto.js"></script>
+<script src="js/escena.js"></script>
+<script src="js/musica.js"></script>
+<script>
+(function () {
+  'use strict';
+  var N = window.Navidad;
+  N.montarEscena({ trineoCadaSeg: 22 });
+  N.botonMusica();
+  setTimeout(N.volarTrineo, 1200);
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* cuenta regresiva (decorativa: el candado real es la palabra mágica) */
+  var objetivo = new Date(2026, 10, 27, 0, 0, 0);
+  function cuenta() {
+    var ms = objetivo - new Date();
+    var c = $('cuenta');
+    if (ms <= 0) { c.hidden = true; return; }
+    var d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
+    c.hidden = false;
+    c.innerHTML = [[d, 'días'], [h, 'horas'], [m, 'min'], [s, 'seg']].map(function (x) {
+      return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>';
+    }).join('');
+  }
+  cuenta();
+  setInterval(cuenta, 1000);
+
+  var codigoHash = decodeURIComponent(location.hash.replace(/^#/, ''));
+  if (codigoHash) $('inCodigo').value = codigoHash.toUpperCase();
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function error(msg) {
+    var f = $('form');
+    $('err').textContent = msg;
+    f.classList.remove('temblor'); void f.offsetWidth; f.classList.add('temblor');
+  }
+
+  $('form').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    N.musica.iniciar();
+    if (!window.Cripto.disponible) { error('Este navegador no puede abrir regalos del Polo Norte. Probá con Chrome, Safari o Firefox.'); return; }
+    var codigo = $('inCodigo').value, palabra = $('inPalabra').value;
+    if (!window.Cripto.normalizar(codigo) || !window.Cripto.normalizar(palabra)) { error('Faltan datos: código y palabra mágica.'); return; }
+    var btn = $('btnAbrir');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="copo-gira">❄</span> Los duendes están buscando…';
+    $('err').textContent = '';
+    var r = null;
+    try { r = await window.Cripto.abrirViernes(codigo, palabra); } catch (e) { r = null; }
+    btn.disabled = false;
+    btn.innerHTML = '¡Abrir mi regalo! 🎁';
+    if (!r) {
+      error('Los duendes revisaron el archivo y… no. Revisá tu código y la palabra mágica.');
+      return;
+    }
+    revelar(r);
+  });
+
+  function gs(n) { return n ? 'Gs. ' + Number(n).toLocaleString('es-PY') : 'Gratis'; }
+  /* Dónde comprar cada cosa de la lista de quien te tocó (viene cifrado con su lista). */
+  function compras(r) {
+    if (!r.compras || !r.compras.length) return '';
+    var minimos = [];
+    var fichas = r.compras.map(function (it) {
+      var ops = it.o.map(function (o) { return { tienda: o[0], prod: o[1], precio: o[2], url: o[3], v: !!o[4] }; })
+        .sort(function (a, b) { return a.precio - b.precio; });
+      if (ops[0].precio > 0) minimos.push(ops[0].precio);
+      return '<details class="compra"><summary><span class="compra-item">' + esc(it.i) + '</span>' +
+        '<span class="compra-desde">' + (ops[0].precio ? 'desde ' + gs(ops[0].precio) : 'Gratis') + '</span></summary>' +
+        ops.map(function (o, k) {
+          var prod = o.url && /^https:\/\//.test(o.url)
+            ? '<a href="' + esc(o.url) + '" target="_blank" rel="noopener noreferrer">' + esc(o.prod) + '</a>' : esc(o.prod);
+          return '<div class="opcion' + (k === 0 ? ' barata' : '') + '"><div><span class="tienda">' + esc(o.tienda) +
+            (o.v ? '' : ' <span class="estimado">estimado</span>') + '</span>' + prod + '</div>' +
+            '<span class="precio">' + gs(o.precio) + '</span></div>';
+        }).join('') +
+        (it.nota ? '<p class="compra-nota">' + esc(it.nota) + '</p>' : '') + '</details>';
+    }).join('');
+    minimos.sort(function (a, b) { return a - b; });
+    var m = minimos.length, mediana = m ? (m % 2 ? minimos[(m - 1) / 2] : Math.round((minimos[m / 2 - 1] + minimos[m / 2]) / 2)) : 0;
+    return '<p class="te-toca" style="margin-top:24px">Dónde conseguirlo</p>' +
+      (m ? '<p class="compras-resumen">Lo más barato de su lista sale <b>' + gs(minimos[0]) + '</b> y la mayoría de las cosas anda por <b>' + gs(mediana) + '</b>. Tocá cada ítem para ver tiendas y precios.</p>' : '') +
+      '<div class="compras">' + fichas + '</div>' +
+      '<p class="compras-pie">Precios de tiendas de Asunción consultados el ' + esc(r.fechaPrecios || '') +
+      '. Pueden cambiar o estar en oferta. Lo marcado como «estimado» no tenía precio publicado online.</p>';
+  }
+  async function revelar(r) {
+    $('form').hidden = true;
+    $('resultado').hidden = false;
+    $('hola').textContent = '¡Hola, ' + r.de + '! 🎅';
+    $('elegida').textContent = r.para;
+    var l = $('lista');
+    if (r.items && r.items.length) {
+      l.innerHTML = '<p class="te-toca" style="margin-top:18px">Su lista de deseos</p><ul class="lista-deseos">' +
+        r.items.map(function (it, i) { return '<li style="animation-delay:' + (1.4 + i * 0.18).toFixed(2) + 's">' + esc(it) + '</li>'; }).join('') + '</ul>';
+    } else {
+      l.innerHTML = '<div class="sin-lista">📭 <strong>' + esc(r.para) + '</strong> todavía no le mandó su lista a Papá Noel. ' +
+        'Volvé a entrar más adelante por si aparece… o confiá en tu instinto navideño (y en tu capacidad de espionaje discreto).</div>';
+    }
+    l.innerHTML += compras(r);
+    $('resultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var reg = $('regalo');
+    await N.esperar(400);
+    reg.classList.add('sacude');
+    await N.esperar(1450);
+    reg.classList.add('abierto');
+    confeti();
+    await N.esperar(500);
+    $('revelado').classList.add('ver');
+    await N.esperar(900);
+    reg.style.display = 'none';
+  }
+
+  function confeti() {
+    var cv = $('confeti'), ctx = cv.getContext('2d');
+    var W = cv.width = innerWidth, H = cv.height = innerHeight;
+    var cols = ['#d0142c', '#f5c542', '#138046', '#ffffff', '#4fb3ff', '#ff8fd8'];
+    var ps = [];
+    for (var i = 0; i < 180; i++) {
+      ps.push({ x: W / 2, y: H * 0.42, vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 15 - 4,
+        r: Math.random() * 6 + 4, c: cols[i % cols.length], a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3 });
+    }
+    var t = 0;
+    (function paso() {
+      ctx.clearRect(0, 0, W, H);
+      ps.forEach(function (p) {
+        p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c;
+        ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
+      });
+      if (++t < 260) requestAnimationFrame(paso); else ctx.clearRect(0, 0, W, H);
+    })();
+  }
+})();
+</script>
+</body>
+</html>
