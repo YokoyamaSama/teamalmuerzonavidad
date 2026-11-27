@@ -18,7 +18,7 @@
 <main class="contenido">
   <h1 class="encabezado-polo">El Gran Sorteo del Polo Norte</h1>
   <p class="sub-polo">Team Almuerzo · Viernes 27 de noviembre de 2026</p>
-  <div class="cuenta" id="cuenta" hidden></div>
+  <div data-cuenta-regalos></div>
 
   <div style="max-width:460px;margin:22px auto 0">
     <form class="tarjeta" id="form" autocomplete="off">
@@ -58,6 +58,7 @@
 <script src="js/cripto.js"></script>
 <script src="js/escena.js"></script>
 <script src="js/musica.js"></script>
+<script src="js/cuenta.js"></script>
 <script>
 (function () {
   'use strict';
@@ -66,21 +67,6 @@
   N.botonMusica();
   setTimeout(N.volarTrineo, 1200);
   var $ = function (id) { return document.getElementById(id); };
-
-  /* cuenta regresiva (decorativa: el candado real es la palabra mágica) */
-  var objetivo = new Date(2026, 10, 27, 0, 0, 0);
-  function cuenta() {
-    var ms = objetivo - new Date();
-    var c = $('cuenta');
-    if (ms <= 0) { c.hidden = true; return; }
-    var d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
-    c.hidden = false;
-    c.innerHTML = [[d, 'días'], [h, 'horas'], [m, 'min'], [s, 'seg']].map(function (x) {
-      return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>';
-    }).join('');
-  }
-  cuenta();
-  setInterval(cuenta, 1000);
 
   var codigoHash = decodeURIComponent(location.hash.replace(/^#/, ''));
   if (codigoHash) $('inCodigo').value = codigoHash.toUpperCase();
